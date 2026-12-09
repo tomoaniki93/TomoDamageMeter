@@ -1,5 +1,37 @@
 # Changelog
 
+# 2.8.7 - Hideable Header Buttons
+
+## Added
+- Every button in the meter header can now be hidden: Reset, Report, Lock,
+  Spell breakdown, Target breakdown, Settings, and the Fight History and
+  Damage Benchmark launchers (Settings > Appearance > Header buttons). The
+  choice applies to all meter windows. Requested on CurseForge for compact
+  layouts; History, Benchmark, Lock, Reset and Settings remain reachable from
+  the minimap button's quick menu.
+
+### Modules/MeterUIV3.lua
+- The action row is no longer anchored once at creation. ApplyHeaderButtons
+  packs the shown buttons from the right edge so a hidden button leaves no
+  gap, and moves the History launcher into the Benchmark column when Benchmark
+  is hidden. LayoutHeader now sizes the session pill and the type / timer row
+  from the visible button counts, so the freed width goes to the labels.
+- New ns.IsHeaderButtonShown / ns.RefreshHeaderButtons and a per-window
+  win.ApplyHeaderButtons.
+
+### Modules/Benchmark.lua, Modules/FightHistory.lua
+- The launchers are created after the window by factory wrappers, so they now
+  call win.ApplyHeaderButtons once attached to pick up their saved visibility.
+
+### Core/Database.lua
+- New ns.db.headerButtons table. A missing key means shown, so existing
+  profiles keep every button.
+
+### Config/ConfigUIV2.lua, Locales/UIPolish.lua
+- Header buttons section (two-column checkbox grid) on the Appearance page,
+  with labels reused from the button tooltips and a new title / hint string
+  in all nine locales.
+
 # 2.8.5 - Taint Hardening and Death Recap Fix
 
 ## Fixes

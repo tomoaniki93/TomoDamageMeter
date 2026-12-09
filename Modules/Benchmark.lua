@@ -830,6 +830,7 @@ local function AttachLauncher(win)
     win._benchmarkLauncher = button
     launcherButtons[button] = true
     UpdateLauncherButtons()
+    if win.ApplyHeaderButtons then win.ApplyHeaderButtons() end
 end
 
 -- Wrap the final V3 window factory. ADDON_LOADED fires only after every addon

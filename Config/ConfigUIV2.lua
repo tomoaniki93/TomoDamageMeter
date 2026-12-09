@@ -842,6 +842,54 @@ local function CreateSettingsPanelV2()
             ns.db.breakdownAlpha = val
             if ns.ApplyBreakdownAlpha then ns.ApplyBreakdownAlpha() end
         end), 50))
+
+    -- Header buttons: two-column grid of checkboxes, one per header button.
+    -- Everything hidden here stays reachable from the minimap quick menu
+    -- (settings, lock, reset, history, benchmark) or the bar rows.
+    aps:Section(T("SETTINGS_HEADER_BUTTONS", "Header buttons"))
+
+    local hbHint = SetFont(appearance.content:CreateFontString(nil, "ARTWORK"), 10, MUTED)
+    hbHint:SetPoint("TOPLEFT", 4, -aps.y)
+    hbHint:SetPoint("RIGHT", appearance.content, "RIGHT", -8, 0)
+    hbHint:SetJustifyH("LEFT")
+    hbHint:SetText(T("SETTINGS_HEADER_BUTTONS_DESC",
+        "Uncheck to hide a button on every meter window. History, Benchmark, Lock, Reset and Settings stay available from the minimap button."))
+    aps.y = aps.y + 30
+
+    local HEADER_BUTTON_LABELS = {
+        reset     = { "TIP_RESET", "Reset all data" },
+        report    = { "TIP_REPORT", "Report to chat" },
+        lock      = { "TIP_LOCK", "Lock/unlock position" },
+        details   = { "TIP_DETAILS", "Spell breakdown" },
+        target    = { "TIP_TARGET", "Target breakdown" },
+        settings  = { "TIP_SETTINGS", "Open settings" },
+        history   = { "FIGHT_HISTORY", "Fight History" },
+        benchmark = { "BENCHMARK_TITLE", "Damage Benchmark" },
+    }
+
+    local hbGrid = CreateFrame("Frame", nil, appearance.content)
+    local hbRows = math.ceil(#ns.HEADER_BUTTON_KEYS / 2)
+    for i, key in ipairs(ns.HEADER_BUTTON_KEYS) do
+        local label = HEADER_BUTTON_LABELS[key]
+        local cb = Track(ns.Widgets.CreateCheckbox(hbGrid, T(label[1], label[2]),
+            function() return ns.IsHeaderButtonShown(key) end,
+            function(val)
+                if type(ns.db.headerButtons) ~= "table" then ns.db.headerButtons = {} end
+                -- nil = shown (default), false = hidden
+                if val then
+                    ns.db.headerButtons[key] = nil
+                else
+                    ns.db.headerButtons[key] = false
+                end
+                ns.RefreshHeaderButtons()
+            end))
+        local col = (i - 1) % 2
+        local row = math.floor((i - 1) / 2)
+        cb:SetPoint("TOPLEFT", hbGrid, "TOPLEFT", col * 270, -row * 30)
+        cb:SetWidth(260)
+    end
+    aps:Widget(hbGrid, hbRows * 30 - 6)
+
     aps:Finish()
 
     ------------------------------------------------------------------

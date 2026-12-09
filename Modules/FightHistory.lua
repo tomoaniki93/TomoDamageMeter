@@ -648,6 +648,7 @@ local function AttachHistoryLauncher(win)
     end)
 
     win._fightHistoryLauncher = button
+    if win.ApplyHeaderButtons then win.ApplyHeaderButtons() end
 end
 
 -- Benchmark wraps this factory first; FightHistory is loaded afterwards and

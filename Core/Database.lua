@@ -59,6 +59,8 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
         if ns.db.windowsVisible == nil then ns.db.windowsVisible = true end
         if ns.db.showBarTooltips == nil then ns.db.showBarTooltips = true end
         if ns.db.combatTimerPos == nil then ns.db.combatTimerPos = "RIGHT" end
+        -- Header buttons: false = hidden, missing = shown (see MeterUIV3).
+        if type(ns.db.headerButtons) ~= "table" then ns.db.headerButtons = {} end
 
         -- Optional modules
         if ns.db.deathRecapAutoShow == nil then ns.db.deathRecapAutoShow = false end

@@ -43,6 +43,27 @@ local SPELL_INDENT = 18
 
 local windowCounter = 0
 
+-- Header button visibility (global, all windows). ns.db.headerButtons stores
+-- false for a hidden button; a missing key means shown, so saved variables
+-- from older builds keep every button. Keys: reset, report, lock, details,
+-- target, settings (top row) and history, benchmark (second-row launchers,
+-- attached by Modules/FightHistory.lua and Modules/Benchmark.lua).
+ns.HEADER_BUTTON_KEYS = {
+    "reset", "report", "lock", "details", "target", "settings",
+    "history", "benchmark",
+}
+
+function ns.IsHeaderButtonShown(key)
+    local hb = ns.db and ns.db.headerButtons
+    return not (type(hb) == "table" and hb[key] == false)
+end
+
+function ns.RefreshHeaderButtons()
+    for _, win in ipairs(ns.windows or {}) do
+        if win.ApplyHeaderButtons then win.ApplyHeaderButtons() end
+    end
+end
+
 local function Safe(v)
     return v ~= nil and not issecretvalue(v)
 end
@@ -370,28 +391,65 @@ function ns.CreateMeterWindow(cfg)
     local targetBtn = MakeHeaderAction(ns.TEX_TARGET, L["TIP_TARGET"])
     local gearBtn = MakeHeaderAction(ns.TEX_GEAR, L["TIP_SETTINGS"])
 
+    resetBtn._key, reportBtn._key, lockBtn._key = "reset", "report", "lock"
+    detailsBtn._key, targetBtn._key, gearBtn._key = "details", "target", "settings"
     local ordered = { resetBtn, reportBtn, lockBtn, detailsBtn, targetBtn, gearBtn }
-    for i, btn in ipairs(ordered) do
-        if i == 1 then
-            btn:SetPoint("TOPRIGHT", header, "TOPRIGHT", -HEADER_PAD, -6)
-        else
-            btn:SetPoint("RIGHT", ordered[i - 1], "LEFT", -BUTTON_GAP, 0)
-        end
-    end
 
     -- Dedicated second utility row. History sits directly under Report and
     -- Benchmark directly under Reset, using exactly the same 20 px grid and
     -- 1 px horizontal gap as the native action row above.
     local historyLauncherAnchor = CreateFrame("Frame", nil, header)
     historyLauncherAnchor:SetSize(BUTTON_SIZE, BUTTON_SIZE)
-    historyLauncherAnchor:SetPoint(
-        "TOPRIGHT", header, "TOPRIGHT",
-        -(HEADER_PAD + BUTTON_SIZE + BUTTON_GAP), -30
-    )
 
     local benchmarkLauncherAnchor = CreateFrame("Frame", nil, header)
     benchmarkLauncherAnchor:SetSize(BUTTON_SIZE, BUTTON_SIZE)
-    benchmarkLauncherAnchor:SetPoint("TOPRIGHT", header, "TOPRIGHT", -HEADER_PAD, -30)
+
+    -- Visible-button counts per row, read by LayoutHeader so the type /
+    -- session / timer pills reclaim the space of hidden buttons.
+    local row1Count, row2Count = #ordered, 2
+    local winRef -- public window table, set once it exists (launchers)
+
+    local function RowWidth(count)
+        if count <= 0 then return 0 end
+        return count * BUTTON_SIZE + (count - 1) * BUTTON_GAP
+    end
+
+    -- Shown buttons are packed from the right edge, hidden ones leave no gap.
+    -- The launchers belong to FightHistory / Benchmark and are parented to the
+    -- window; they follow their anchor (SetAllPoints) but must be hidden here.
+    local function ApplyHeaderButtons()
+        local prev
+        row1Count = 0
+        for _, btn in ipairs(ordered) do
+            btn:ClearAllPoints()
+            if ns.IsHeaderButtonShown(btn._key) then
+                if prev then
+                    btn:SetPoint("RIGHT", prev, "LEFT", -BUTTON_GAP, 0)
+                else
+                    btn:SetPoint("TOPRIGHT", header, "TOPRIGHT", -HEADER_PAD, -6)
+                end
+                btn:Show()
+                prev = btn
+                row1Count = row1Count + 1
+            else
+                btn:Hide()
+            end
+        end
+
+        local showBench = ns.IsHeaderButtonShown("benchmark")
+        local showHist = ns.IsHeaderButtonShown("history")
+        benchmarkLauncherAnchor:ClearAllPoints()
+        benchmarkLauncherAnchor:SetPoint("TOPRIGHT", header, "TOPRIGHT", -HEADER_PAD, -30)
+        historyLauncherAnchor:ClearAllPoints()
+        historyLauncherAnchor:SetPoint("TOPRIGHT", header, "TOPRIGHT",
+            -(HEADER_PAD + (showBench and (BUTTON_SIZE + BUTTON_GAP) or 0)), -30)
+        row2Count = (showBench and 1 or 0) + (showHist and 1 or 0)
+
+        if winRef then
+            if winRef._benchmarkLauncher then winRef._benchmarkLauncher:SetShown(showBench) end
+            if winRef._fightHistoryLauncher then winRef._fightHistoryLauncher:SetShown(showHist) end
+        end
+    end
 
     -- The action cluster owns the right side of the header. The timer now lives
     -- on the lower text row instead of trying to squeeze between the session
@@ -399,8 +457,10 @@ function ns.CreateMeterWindow(cfg)
     -- width and makes LEFT / RIGHT a real positional choice.
     local function LayoutHeader()
         local width = math.max(MIN_WIDTH, header:GetWidth() or MIN_WIDTH)
-        local actionWidth = #ordered * BUTTON_SIZE + (#ordered - 1) * BUTTON_GAP
-        local actionLeft = width - HEADER_PAD - actionWidth
+        local actionLeft = width - HEADER_PAD - RowWidth(row1Count)
+        -- Row 2 (y 23-41) overlaps both button rows vertically (6-26, 30-50),
+        -- so it stops before the wider of the two clusters.
+        local row2Left = width - HEADER_PAD - math.max(RowWidth(row1Count), RowWidth(row2Count))
 
         local catX = HEADER_PAD + 30 + 5
         local sessionX = catX + 50 + 4
@@ -408,7 +468,7 @@ function ns.CreateMeterWindow(cfg)
         sessionBtn:SetWidth(sessionWidth)
 
         local rowLeft = catX
-        local rowRight = math.max(rowLeft + 78, actionLeft - 4)
+        local rowRight = math.max(rowLeft + 78, row2Left - 4)
         local available = math.max(78, rowRight - rowLeft)
         local timerWidth = 48
         local gap = 4
@@ -437,6 +497,7 @@ function ns.CreateMeterWindow(cfg)
     end
 
     header:HookScript("OnSizeChanged", LayoutHeader)
+    ApplyHeaderButtons()
     LayoutHeader()
 
     local function UpdateLockIcon()
@@ -1225,6 +1286,10 @@ function ns.CreateMeterWindow(cfg)
         cfg = cfg,
         HistoryLauncherAnchor = historyLauncherAnchor,
         BenchmarkLauncherAnchor = benchmarkLauncherAnchor,
+        ApplyHeaderButtons = function()
+            ApplyHeaderButtons()
+            LayoutHeader()
+        end,
         BumpGeneration = function() state.dataGeneration = state.dataGeneration + 1 end,
         ClearData = state.ClearData,
         Refresh = state.ScheduleRefresh,
@@ -1280,6 +1345,8 @@ function ns.CreateMeterWindow(cfg)
             state.CollectData()
         end,
     }
+
+    winRef = win
 
     -- Initial visual pass. Data is populated by Core/Database after creation.
     RefreshSkin()
