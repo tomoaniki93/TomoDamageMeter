@@ -869,6 +869,11 @@ local function CreateSettingsPanelV2()
 
     local hbGrid = CreateFrame("Frame", nil, appearance.content)
     local hbRows = math.ceil(#ns.HEADER_BUTTON_KEYS / 2)
+    local hbHeight = hbRows * 30 - 6
+    -- Explicit height: stack:Widget only anchors TOPLEFT + RIGHT, and a
+    -- zero-height frame has no resolvable rect, so the checkboxes anchored
+    -- to it would float over the sliders above.
+    hbGrid:SetHeight(hbHeight)
     for i, key in ipairs(ns.HEADER_BUTTON_KEYS) do
         local label = HEADER_BUTTON_LABELS[key]
         local cb = Track(ns.Widgets.CreateCheckbox(hbGrid, T(label[1], label[2]),
@@ -888,7 +893,7 @@ local function CreateSettingsPanelV2()
         cb:SetPoint("TOPLEFT", hbGrid, "TOPLEFT", col * 270, -row * 30)
         cb:SetWidth(260)
     end
-    aps:Widget(hbGrid, hbRows * 30 - 6)
+    aps:Widget(hbGrid, hbHeight)
 
     aps:Finish()
 
