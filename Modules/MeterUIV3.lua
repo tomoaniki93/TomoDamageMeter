@@ -68,6 +68,48 @@ local function Safe(v)
     return v ~= nil and not issecretvalue(v)
 end
 
+-- Row icon resolution. C_DamageMeter's specIconID is 0 / nil (or secret)
+-- for some sources, notably on WoW Forever where the local player often has
+-- no spec icon; the row used to fall straight to the question mark (134400).
+-- Order: spec icon -> local player's own spec icon -> class icon -> "?".
+local TEX_CLASS_ICONS = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"
+local ICON_CROP = 0.08
+
+local function PlayerSpecIcon()
+    if not (GetSpecialization and GetSpecializationInfo) then return nil end
+    local idx = GetSpecialization()
+    if not idx or idx == 0 then return nil end
+    local _, _, _, icon = GetSpecializationInfo(idx)
+    if icon and icon ~= 0 then return icon end
+    return nil
+end
+
+local function SetSourceIcon(tex, specIconID, classFile, isLocal)
+    local spec = Safe(specIconID) and type(specIconID) == "number" and specIconID > 0 and specIconID or nil
+    if not spec and Safe(isLocal) and isLocal then
+        spec = PlayerSpecIcon()
+        if not classFile then
+            local _, playerClass = UnitClass("player")
+            classFile = playerClass
+        end
+    end
+    if spec then
+        tex:SetTexture(spec)
+        tex:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+        return
+    end
+    local coords = classFile and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[classFile]
+    if coords then
+        -- 4x4 atlas: shave the cell edge the same way spec icons are cropped.
+        local inset = 0.25 * ICON_CROP * 0.5
+        tex:SetTexture(TEX_CLASS_ICONS)
+        tex:SetTexCoord(coords[1] + inset, coords[2] - inset, coords[3] + inset, coords[4] - inset)
+        return
+    end
+    tex:SetTexture(134400)
+    tex:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+end
+
 local function Clamp01(v)
     if v < 0 then return 0 end
     if v > 1 then return 1 end
@@ -792,6 +834,7 @@ function ns.CreateMeterWindow(cfg)
         button.iconBG:Show()
         button.icon:Show()
         button.icon:SetTexture(data.icon or 134400)
+        button.icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
         button.icon:SetAlpha(0.86)
         button.rankBG:Hide()
         button.rankFS:Hide()
@@ -850,13 +893,8 @@ function ns.CreateMeterWindow(cfg)
         button.bar:SetMinMaxValues(0, maxAmount)
         button.bar:SetValue(ed.totalAmount or 0)
 
-        if Safe(ed.specIconID) and ed.specIconID > 0 then
-            button.icon:SetTexture(ed.specIconID)
-            button.icon:Show()
-        else
-            button.icon:SetTexture(134400)
-            button.icon:Show()
-        end
+        SetSourceIcon(button.icon, ed.specIconID, classFile, ed.isLocalPlayer)
+        button.icon:Show()
         button.icon:SetAlpha(ns.ICON_ALPHA or 0.7)
 
         local name = ed.name

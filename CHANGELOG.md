@@ -1,5 +1,22 @@
 # Changelog
 
+# 2.8.8 - Class Icon Fallback
+
+## Fixes
+- A question mark no longer replaces the icon next to a player's name
+  (reported on CurseForge). The row only used C_DamageMeter's specIconID and
+  fell straight to the "?" texture whenever it was 0, missing or secret, which
+  happens for the local player on WoW Forever.
+
+### Modules/MeterUIV3.lua
+- New SetSourceIcon resolver for player rows: spec icon from the meter, then
+  the local player's own spec icon (GetSpecializationInfo, when the client has
+  it), then the class icon from UI-CharacterCreate-Classes via
+  CLASS_ICON_TCOORDS, and only then the question mark. The local player's
+  class comes from UnitClass("player") if the meter gave none.
+- Row icons now set their texture coordinates on every update, since class
+  icons use an atlas region and recycled rows must not keep the wrong crop.
+
 # 2.8.7 - Hideable Header Buttons
 
 ## Added
